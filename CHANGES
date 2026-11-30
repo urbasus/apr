@@ -1,6 +1,10 @@
                                                      -*- coding: utf-8 -*-
 Changes for APR 2.0.0
 
+  *) testuser: Use a well-known group SID for the Win32 group name
+     round-trip test instead of assuming the token's primary group is
+     a group SID.  [Andreas Urban]
+
   *) Win32: Return APR_ENOTIMPL from apr_shm_remove() and apr_shm_delete()
      instead of removing the backing file while leaving the named mapping
      attachable. Exercise the unsupported operations in testshm.

@@ -19,6 +19,10 @@
 #include "apr_general.h"
 #include "apr_user.h"
 
+#ifdef WIN32
+#include <windows.h>
+#endif
+
 #if APR_HAS_USER
 static void uid_current(abts_case *tc, void *data)
 {
@@ -78,13 +82,27 @@ static void username(abts_case *tc, void *data)
 
 static void groupname(abts_case *tc, void *data)
 {
+#ifdef WIN32
+    BYTE sid[SECURITY_MAX_SID_SIZE];
+    DWORD sidlen = sizeof(sid);
+#else
     apr_uid_t uid;
+#endif
     apr_gid_t gid;
     apr_gid_t retreived_gid;
     char *gname = NULL;
 
+#ifdef WIN32
+    /* A token's primary group can be a user SID rather than a group SID. */
+    if (!CreateWellKnownSid(WinBuiltinUsersSid, NULL, sid, &sidlen)) {
+        APR_ASSERT_SUCCESS(tc, "CreateWellKnownSid failed", apr_get_os_error());
+        return;
+    }
+    gid = sid;
+#else
     APR_ASSERT_SUCCESS(tc, "apr_uid_current failed",
                        apr_uid_current(&uid, &gid, p));
+#endif
 
     APR_ASSERT_SUCCESS(tc, "apr_gid_name_get failed",
                        apr_gid_name_get(&gname, gid, p));
