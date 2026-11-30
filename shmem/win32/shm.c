@@ -248,7 +248,10 @@ APR_DECLARE(apr_status_t) apr_shm_destroy(apr_shm_t *m)
 APR_DECLARE(apr_status_t) apr_shm_remove(const char *filename,
                                          apr_pool_t *pool)
 {
-    return apr_file_remove(filename, pool);
+    /* A named mapping remains attachable until its last handle is closed.
+     * Deleting its backing file cannot provide the removal semantics.
+     */
+    return APR_ENOTIMPL;
 }
 
 APR_DECLARE(apr_status_t) apr_shm_delete(apr_shm_t *m)
