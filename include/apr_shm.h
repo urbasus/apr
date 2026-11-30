@@ -132,6 +132,8 @@ APR_DECLARE(apr_status_t) apr_shm_create_ex(apr_shm_t **m,
  * and for concurrent attempts to create a resource of the same name
  * to also fail.  The pool cleanup of apr_shm_create (apr_shm_destroy)
  * also removes the named resource.
+ * @remark On Windows this function returns APR_ENOTIMPL without removing the
+ * backing file, since a live mapping cannot be unlinked from its name.
  */
 APR_DECLARE(apr_status_t) apr_shm_remove(const char *filename,
                                          apr_pool_t *pool);
@@ -148,6 +150,8 @@ APR_DECLARE(apr_status_t) apr_shm_remove(const char *filename,
  * and for concurrent attempts to create a resource of the same name
  * to also fail.  The pool cleanup of apr_shm_create (apr_shm_destroy)
  * also removes the named resource.
+ * @remark On Windows this function returns APR_ENOTIMPL without removing the
+ * backing file, since a live mapping cannot be unlinked from its name.
  */
 APR_DECLARE(apr_status_t) apr_shm_delete(apr_shm_t *m);
 

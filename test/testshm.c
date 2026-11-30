@@ -205,24 +205,49 @@ static void test_named(abts_case *tc, void *data)
 
 }
 
+#ifdef WIN32
+static void check_named_removal_unsupported(abts_case *tc, apr_status_t rv,
+                                           apr_pool_t *pool)
+{
+    apr_finfo_t finfo;
+    apr_shm_t *attached = NULL;
+
+    ABTS_INT_EQUAL(tc, APR_ENOTIMPL, rv);
+    APR_ASSERT_SUCCESS(tc, "Backing file should remain after failed removal",
+                       apr_stat(&finfo, SHARED_FILENAME, APR_FINFO_TYPE, pool));
+    rv = apr_shm_attach(&attached, SHARED_FILENAME, pool);
+    APR_ASSERT_SUCCESS(tc, "Mapping should remain after unsupported removal", rv);
+    if (rv == APR_SUCCESS) {
+        APR_ASSERT_SUCCESS(tc, "Error detaching shared memory block",
+                           apr_shm_detach(attached));
+    }
+}
+#endif
+
 static void test_named_remove(abts_case *tc, void *data)
 {
     apr_status_t rv;
     apr_shm_t *shm, *shm2;
+    apr_pool_t *pool;
 
-    apr_shm_remove(SHARED_FILENAME, p);
-
-    rv = apr_shm_create(&shm, SHARED_SIZE, SHARED_FILENAME, p);
-    APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
+    rv = apr_pool_create(&pool, p);
+    APR_ASSERT_SUCCESS(tc, "Error creating shared memory test pool", rv);
     if (rv != APR_SUCCESS) {
         return;
     }
+
+    apr_shm_remove(SHARED_FILENAME, pool);
+
+    rv = apr_shm_create(&shm, SHARED_SIZE, SHARED_FILENAME, pool);
+    APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
+    if (rv != APR_SUCCESS) {
+        goto cleanup;
+    }
     ABTS_PTR_NOTNULL(tc, shm);
 
+    rv = apr_shm_remove(SHARED_FILENAME, pool);
 #ifdef WIN32
-    rv = apr_shm_destroy(shm);
-#else
-    rv = apr_shm_remove(SHARED_FILENAME, p);
+    check_named_removal_unsupported(tc, rv, pool);
 #endif
 
     /* On platforms which acknowledge the removal of the shared resource,
@@ -230,10 +255,10 @@ static void test_named_remove(abts_case *tc, void *data)
      */
     if (rv == APR_SUCCESS)
     {
-      rv = apr_shm_create(&shm2, SHARED_SIZE, SHARED_FILENAME, p);
+      rv = apr_shm_create(&shm2, SHARED_SIZE, SHARED_FILENAME, pool);
       APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
       if (rv != APR_SUCCESS) {
-          return;
+          goto cleanup;
       }
       ABTS_PTR_NOTNULL(tc, shm2);
 
@@ -241,46 +266,53 @@ static void test_named_remove(abts_case *tc, void *data)
       APR_ASSERT_SUCCESS(tc, "Error destroying shared memory block", rv);
     }
 
-#ifndef WIN32
     rv = apr_shm_destroy(shm);
     APR_ASSERT_SUCCESS(tc, "Error destroying shared memory block", rv);
-#endif
 
     /* Now ensure no named resource remains which we may attach to */
-    rv = apr_shm_attach(&shm, SHARED_FILENAME, p);
+    rv = apr_shm_attach(&shm, SHARED_FILENAME, pool);
     ABTS_TRUE(tc, rv != 0);
+
+cleanup:
+    apr_pool_destroy(pool);
 }
 
 static void test_named_delete(abts_case *tc, void *data)
 {
     apr_status_t rv;
     apr_shm_t *shm, *shm2;
+    apr_pool_t *pool;
 
-    apr_shm_remove(SHARED_FILENAME, p);
-
-    rv = apr_shm_create(&shm, SHARED_SIZE, SHARED_FILENAME, p);
-    APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
+    rv = apr_pool_create(&pool, p);
+    APR_ASSERT_SUCCESS(tc, "Error creating shared memory test pool", rv);
     if (rv != APR_SUCCESS) {
         return;
+    }
+
+    apr_shm_remove(SHARED_FILENAME, pool);
+
+    rv = apr_shm_create(&shm, SHARED_SIZE, SHARED_FILENAME, pool);
+    APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
+    if (rv != APR_SUCCESS) {
+        goto cleanup;
     }
     ABTS_PTR_NOTNULL(tc, shm);
 
 
-#ifdef WIN32
-    rv = apr_shm_destroy(shm);
-#else
     rv = apr_shm_delete(shm);
-#endif    
+#ifdef WIN32
+    check_named_removal_unsupported(tc, rv, pool);
+#endif
 
     /* On platforms which acknowledge the removal of the shared resource,
      * ensure another of the same name may be created after removal;
      */
     if (rv == APR_SUCCESS)
     {
-      rv = apr_shm_create(&shm2, SHARED_SIZE, SHARED_FILENAME, p);
+      rv = apr_shm_create(&shm2, SHARED_SIZE, SHARED_FILENAME, pool);
       APR_ASSERT_SUCCESS(tc, "Error allocating shared memory block", rv);
       if (rv != APR_SUCCESS) {
-          return;
+          goto cleanup;
       }
       ABTS_PTR_NOTNULL(tc, shm2);
 
@@ -288,14 +320,15 @@ static void test_named_delete(abts_case *tc, void *data)
       APR_ASSERT_SUCCESS(tc, "Error destroying shared memory block", rv);
     }
 
-#ifndef WIN32
     rv = apr_shm_destroy(shm);
     APR_ASSERT_SUCCESS(tc, "Error destroying shared memory block", rv);
-#endif
 
     /* Now ensure no named resource remains which we may attach to */
-    rv = apr_shm_attach(&shm, SHARED_FILENAME, p);
+    rv = apr_shm_attach(&shm, SHARED_FILENAME, pool);
     ABTS_TRUE(tc, rv != 0);
+
+cleanup:
+    apr_pool_destroy(pool);
 }
 
 static void test_named_perms(abts_case *tc, void *data)

@@ -1,6 +1,11 @@
                                                      -*- coding: utf-8 -*-
 Changes for APR 2.0.0
 
+  *) Win32: Return APR_ENOTIMPL from apr_shm_remove() and apr_shm_delete()
+     instead of removing the backing file while leaving the named mapping
+     attachable. Exercise the unsupported operations in testshm.
+     [Andreas Urban]
+
   *) apr_skiplist: Keep the random state used for node heights in each
      skiplist, so that threads using different skiplists no longer race on
      it.  [Jim Jagielski]
